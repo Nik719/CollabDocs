@@ -314,7 +314,9 @@ To prepare the Django API backend for production:
    ```
 
 
-## Demo Video
+## Demo Video (Google Drive)
+https://drive.google.com/file/d/1r5_bov8Ku_RO2-bINsslFwFmxs43diAY/view?usp=sharing
+
 
 Insert a demo video demonstrating core functionality (e.g. role switching, version control, nested comments, and middleware audit logs in the terminal console) before final submission:
 
