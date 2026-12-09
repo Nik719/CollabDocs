@@ -10,6 +10,7 @@ decorators for custom endpoints, overridden ``create()``/``update()`` where
 side effects are required, and ``select_related``/``prefetch_related`` on
 every endpoint returning nested data.
 """
+from django.conf import settings
 from django.db import IntegrityError
 from django.db.models import Count
 from rest_framework import status, viewsets
@@ -173,7 +174,17 @@ class DocumentViewSet(viewsets.ModelViewSet):
         saved_by_id = request.data.get('saved_by') or request.data.get('created_by')
         saved_by = get_or_none(User, pk=saved_by_id) if saved_by_id else None
 
-        services.update_document_with_version(serializer, saved_by=saved_by)
+        # Demo hook: never active unless DEBUG is on.
+        simulate_failure = (
+            settings.DEBUG
+            and request.headers.get('X-Simulate-Failure', '').lower() == 'true'
+        )
+        try:
+            services.update_document_with_version(
+                serializer, saved_by=saved_by, simulate_failure=simulate_failure
+            )
+        except services.SimulatedFailure as exc:
+            return error_response(str(exc), status.HTTP_500_INTERNAL_SERVER_ERROR)
         return Response(serializer.data)
 
     @action(detail=True, methods=['get'], url_path='versions')

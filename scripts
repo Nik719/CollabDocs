@@ -1,0 +1,221 @@
+COLLABDOCS DEMO VIDEO SCRIPT
+Target length: about 4 minutes
+"SAY" is the narration. "DO" is the action on screen. "CHECK" is what must be visible.
+
+Where each required item is shown:
+  Middleware logs in the console    Step 2, then visible throughout
+  Atomic transaction with rollback  Steps 3, 4, and 5
+  AuditLog written by the signal    Steps 6 and 7
+  Aggregation endpoint              Step 8
+
+
+==================================================
+BEFORE YOU PRESS RECORD
+==================================================
+
+[ ] Docker database is running:  docker start collabdocs_db
+      Do not use "docker compose up" here. Without extra settings it tries to
+      move the database to port 5432, which your local PostgreSQL already uses.
+[ ] Backend is running in a visible terminal.
+      If it is already running, use that terminal. Starting a second server
+      fails because port 8000 is taken. Otherwise, from the project folder:
+      cd backend
+      .venv\Scripts\activate
+      python manage.py runserver
+[ ] Delete the old CollabDocs collection from Postman, then import
+    collabdocs_postman.json from the project root (42 requests)
+[ ] Collection variables are set in the "Current value" column and saved:
+      base_url      http://localhost:8000/api
+      user_id       35bdea91-957d-4371-bece-02b10b4b741b
+      workspace_id  ac3b0757-f87b-43dc-8737-798479b6a99a
+      document_id   991f37f8-4387-4029-b3d2-4e10ed8d367e
+[ ] Postman and the terminal are side by side
+[ ] Terminal is cleared and its font is large enough to read
+[ ] Microphone is on and tested
+[ ] Notifications are off, and the .env file is not open anywhere
+
+Starting values for this script:
+      Title: Video Demo Spec v2   Versions: 2   Audit entries for this user: 1
+
+
+==================================================
+STEP 1 - INTRO (20 sec)
+==================================================
+
+DO: Show Postman and the terminal side by side.
+
+SAY:
+"Hi, this is my demo of CollabDocs, a collaborative document API built with
+Django REST Framework and PostgreSQL. Users can create workspaces, write
+versioned documents, and leave comments. In this video I'll show an atomic
+transaction rolling back on failure, the request logging middleware, an
+aggregation endpoint, and an audit log written automatically by a signal."
+
+
+==================================================
+STEP 2 - MIDDLEWARE LOGS (30 sec)
+==================================================
+
+DO: Open Documents > Get Document by ID. Click Send. Point to the terminal.
+
+477bf98f-f816-4ab4-ad08-f16782864c04  Operations Notes #5
+f31bad63-c523-4b00-90ea-6f7d5bc59304  Research Notes #4
+3b34e229-b8e8-4661-a0cd-09ced4380cbe  Marketing Notes #3
+ee0391ec-b441-456e-9b94-ee4d526f2e82  Design Notes #2
+837d3959-3d5f-439a-8c50-b5ec26f4324a  Engineering Notes #1
+
+
+CHECK: Postman shows 200 and the title "Video Demo Spec v2".
+       Terminal shows: [CollabDocs] GET /api/documents/<id>/ → 200 (x ms)
+       Point to the [CollabDocs] line. The line next to it, with the date and
+       HTTP/1.1, is Django's own server log.
+
+SAY:
+"I'll start by fetching a document. The response is a 200, and the title is
+Video Demo Spec v2. Now look at the console. My custom middleware logged this
+request with the HTTP method, the path, the status code, and the time taken in
+milliseconds. It runs on every request, so keep an eye on this console
+throughout the demo."
+
+
+==================================================
+STEP 3 - RECORD THE STATE BEFORE THE FAILURE (30 sec)
+==================================================
+
+DO: Open Documents > Get Document Versions. Click Send.
+CHECK: 2 versions.
+
+DO: Open Audit Logs > Get Audit Logs (filtered). Click Send.
+CHECK: 1 entry, with action "updated".
+
+SAY:
+"Before testing a failure, I'll note the current state. This document has two
+versions, and this user has one audit log entry. If the rollback works, these
+numbers must be exactly the same after the failed request."
+
+
+==================================================
+STEP 4 - ATOMIC TRANSACTION FAILS AND ROLLS BACK (45 sec)
+==================================================
+
+DO: Open Documents > Update Document (simulate failure - rolls back).
+    Show the Headers tab and point to X-Simulate-Failure: true.
+    Show the Body tab and point to the title "THIS UPDATE MUST ROLL BACK".
+
+SAY:
+"A document update is one atomic transaction. It saves the document, the signal
+writes an audit log, and then a new version is created. This request includes a
+header, available only in debug mode, that forces a failure after the document
+and audit log are written, but before the version is created."
+
+DO: Click Send. Point to the response, then the terminal.
+
+CHECK: Postman shows 500 and "Transaction rolled back: no changes were saved."
+       Terminal shows: [CollabDocs] PUT /api/documents/<id>/ → 500 (x ms)
+       A Django "Internal Server Error" line here is expected.
+
+SAY:
+"The request failed with a 500, and the middleware logged that too. Now let's
+prove that nothing was partially saved."
+
+
+==================================================
+STEP 5 - PROVE THE ROLLBACK (30 sec)
+==================================================
+
+DO: Get Document by ID. Click Send.
+CHECK: Title is still "Video Demo Spec v2".
+
+DO: Get Document Versions. Click Send.
+CHECK: Still 2 versions.
+
+DO: Get Audit Logs (filtered). Click Send.
+CHECK: Still 1 entry.
+
+SAY:
+"The title is unchanged, there are still two versions, and there is still one
+audit entry. The document save and the audit log had already run, but the
+failure rolled back the entire transaction. It's all or nothing."
+
+
+==================================================
+STEP 6 - SUCCESSFUL UPDATE (20 sec)
+==================================================
+
+DO: Open Documents > Update Document (creates new version). Click Send.
+
+CHECK: Postman shows 200 and the title "API Design Spec v2".
+       Terminal shows: [CollabDocs] PUT /api/documents/<id>/ → 200 (x ms)
+
+SAY:
+"Now I'll send the same kind of update without the failure header. This time it
+succeeds with a 200, and the title changes to API Design Spec v2."
+
+
+==================================================
+STEP 7 - AUDIT LOG WRITTEN BY THE SIGNAL (30 sec)
+==================================================
+
+DO: Open Audit Logs > Get Audit Logs (filtered). Click Send.
+    Point to the newest entry at the top.
+
+CHECK: 2 entries. The newest has action "updated", model_name "Document",
+       the document's ID as object_id, and a fresh timestamp.
+
+SAY:
+"The audit log now has two entries. My update request never wrote to the audit
+log directly. A Django post_save signal on the Document model created this
+entry automatically, with the
+actor, the action, the model, and the object ID. And because the signal runs
+inside the transaction, the failed update left no audit entry behind."
+
+
+==================================================
+STEP 8 - AGGREGATION ENDPOINTS (30 sec)
+==================================================
+
+DO: Open Documents > Get Document Stats. Click Send.
+CHECK: version_count 3, comment_count 0, contributor_count 2.
+
+SAY:
+"Next, the aggregation endpoints. Document stats uses database annotations to
+count three versions and zero comments, plus a distinct query that finds two
+unique contributors."
+
+DO: Open Workspaces > Get Workspace Summary. Click Send.
+CHECK: document_count 1, member_count 2, total_comments 0.
+
+SAY:
+"The workspace summary does the same at workspace level, with one document, two
+members, and zero comments, all calculated in a single database query."
+
+
+==================================================
+STEP 9 - CLOSING (15 sec)
+==================================================
+
+DO: Scroll the terminal slowly so all the request logs are visible.
+
+SAY:
+"So that's CollabDocs: atomic transactions with a verified rollback, request
+logging middleware on every call, aggregation endpoints, and automatic audit
+logging through signals. Thanks for watching."
+
+DO: Stop recording.
+
+
+==================================================
+IF YOU NEED A RETAKE
+==================================================
+
+The failed request in Step 4 changes nothing, so you can repeat Steps 1 to 5
+freely. Step 6 adds a version and an audit entry each time it runs:
+
+  Times Step 6 has run    Versions    Audit entries
+  0 (now)                 2           1
+  1                       3           2
+  2                       4           3
+
+After Step 6 has run once, the title in Steps 2 and 5 is "API Design Spec v2",
+and Step 6 no longer changes the title. Read the title and counts from the
+screen instead of the ones in this script.

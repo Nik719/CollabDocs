@@ -68,7 +68,7 @@ Run this exactly once against an empty database. `AuditLog` is deliberately left
 **Keeping it up to date:** whenever you've changed data locally that teammates should see (new users, workspaces, documents, etc.), re-export before you push:
 
 ```bash
-python scripts/update_seed.py
+python manage.py dumpdata api.user api.workspace api.workspacemember api.document api.documentversion api.tag --indent 2 --output api/fixtures/seed_data.json
 ```
 
 Then commit the updated `api/fixtures/seed_data.json` along with your other changes. This should become routine at the end of any session that touched data — otherwise a fresh clone will pull stale seed data.
@@ -147,22 +147,11 @@ The API will be available at `http://localhost:8000/api/`.
 
 ## Architecture highlights
 
-- **Transactions** — workspace creation and document save/version creation each wrapped in `transaction.atomic()`
+- **Transactions** — workspace creation and document save/version creation each wrapped in `transaction.atomic()`. With `DEBUG=True`, sending `X-Simulate-Failure: true` on a document update forces a failure inside the transaction to demonstrate rollback
 - **Signals** — `post_save` on `Document` auto-writes `AuditLog` entries via `signals.py`, connected in `ApiConfig.ready()`
 - **Middleware** — `RequestLoggingMiddleware` logs method, path, status code, and duration (ms) for every request
 - **Constraints** — `UniqueConstraint` on `WorkspaceMember(workspace, user)`; `IntegrityError` caught and returns `409`
 - **Query optimisation** — `select_related` on all nested serialisers, `annotate(Count(...))` on workspace/document endpoints, `Q` objects for OR filtering on document list
-
----
-
-## Running the tests
-
-```bash
-python manage.py test api --settings=config.settings_test
-```
-
-Runs the full suite (71 tests) on in-memory SQLite — no Postgres server needed.
-Dev and production always use PostgreSQL via `.env`.
 
 ---
 

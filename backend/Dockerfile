@@ -24,5 +24,5 @@ EXPOSE 8000
 
 # Development server (docker-compose mounts ./backend for live reload).
 # For production, swap for a WSGI server, e.g.:
-#   CMD ["gunicorn", "collabdocs.wsgi:application", "--bind", "0.0.0.0:8000"]
+#   CMD ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000"]
 CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]

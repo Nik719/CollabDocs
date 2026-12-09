@@ -26,7 +26,7 @@ def write_document_audit_log(sender, instance, **kwargs):
     """Record actor, action, model_name and object_id for every save."""
     was_adding = getattr(instance, '_was_adding', kwargs.get('created', False))
     AuditLog.objects.create(
-        actor=instance.created_by,
+        actor=getattr(instance, '_audit_actor', None) or instance.created_by,
         action='created' if was_adding else 'updated',
         model_name='Document',
         object_id=str(instance.id),

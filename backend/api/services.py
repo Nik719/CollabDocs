@@ -18,6 +18,10 @@ from django.db import transaction
 from .models import Document, DocumentVersion, Tag, User, Workspace, WorkspaceMember
 
 
+class SimulatedFailure(Exception):
+    """Raised on demand (DEBUG only) to demonstrate a transaction rollback."""
+
+
 def create_workspace_with_owner(serializer) -> Workspace:
     """Create a workspace and auto-add its owner as an admin member."""
     with transaction.atomic():
@@ -48,10 +52,24 @@ def create_document_with_version(serializer, saved_by: Optional[User] = None) ->
     return document
 
 
-def update_document_with_version(serializer, saved_by: Optional[User] = None) -> Document:
-    """Persist a document update and snapshot a new version atomically."""
+def update_document_with_version(
+    serializer,
+    saved_by: Optional[User] = None,
+    simulate_failure: bool = False,
+) -> Document:
+    """Persist a document update and snapshot a new version atomically.
+
+    ``simulate_failure`` raises after the document and its AuditLog row are
+    written, so the rollback of both can be demonstrated.
+    """
     with transaction.atomic():
+        serializer.instance._audit_actor = saved_by
         document = serializer.save()
+        if simulate_failure:
+            raise SimulatedFailure(
+                'Simulated failure before version creation. '
+                'Transaction rolled back: no changes were saved.'
+            )
         _create_next_version(document, saved_by)
     return document
 

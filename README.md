@@ -68,7 +68,7 @@ The project is structured as a monorepo consisting of:
 
 ```
 CollabDocs/
-├── collabdocs_postman.json      # Postman API Collection (19 requests / 17 endpoints)
+├── collabdocs_postman.json      # Postman API Collection (42 requests / 17 endpoints)
 ├── .gitignore                   # Excludes caches, builds, environments & dev assets
 ├── README.md                    # Root project documentation (this file)
 │
@@ -82,24 +82,18 @@ CollabDocs/
 │   │   ├── __init__.py
 │   │   ├── asgi.py
 │   │   ├── settings.py          # Primary backend config (PostgreSQL, custom middleware)
-│   │   ├── settings_test.py     # SQLite setting overrides for fast testing suites
 │   │   ├── urls.py              # Root router mapping `/api/`
 │   │   └── wsgi.py
 │   │
-│   ├── api/                     # Main Django Application
-│   │   ├── apps.py              # Application config & Signal wiring
-│   │   ├── models.py            # All 8 Django DB Models
-│   │   ├── serializers.py       # DRF serializers (custom validation, calculations)
-│   │   ├── views.py             # DRF ViewSets & custom actions
-│   │   ├── urls.py              # DefaultRouter configurations
-│   │   ├── middleware.py        # Request logging middleware
-│   │   ├── signals.py           # post_save hooks generating AuditLog records
-│   │   ├── filters.py           # Custom parsing & validation for GET filters
-│   │   └── tests/               # 71 Unit and Integration tests
-│   │
-│   └── scripts/                 # Utility scripts (smoke testing & database seeding)
-│       ├── seed_data.py         # Seeds DB with workspaces, users, docs, & comments
-│       └── smoke_test.py        # Automated API checks against running server
+│   └── api/                     # Main Django Application
+│       ├── apps.py              # Application config & Signal wiring
+│       ├── models.py            # All 8 Django DB Models
+│       ├── serializers.py       # DRF serializers (custom validation, calculations)
+│       ├── views.py             # DRF ViewSets & custom actions
+│       ├── urls.py              # DefaultRouter configurations
+│       ├── middleware.py        # Request logging middleware
+│       ├── signals.py           # post_save hooks generating AuditLog records
+│       └── filters.py           # Custom parsing & validation for GET filters
 │
 └── frontend/                    # Vite + React Client
     ├── index.html               # Main index file
@@ -221,7 +215,7 @@ The API is fully structured around standard REST verbs and handles JSON payloads
 
 6.  **Seed the Database (Optional but recommended)**:
     ```bash
-    python manage.py shell < scripts/seed_data.py
+    python manage.py loaddata api/fixtures/seed_data.json
     ```
 
 7.  **Start the development API server**:
@@ -249,28 +243,6 @@ The API is fully structured around standard REST verbs and handles JSON payloads
     npm run dev
     ```
     Open `http://localhost:5173` in your browser. Vite is pre-configured to proxy `/api/` traffic automatically to the local Django server running on port `8000`.
-
----
-
-## Running the Test Suites
-
-### Backend Unit Tests
-We use an in-memory SQLite database configuration to run tests rapidly without polluting your local PostgreSQL instance:
-```bash
-cd backend
-python manage.py test api --settings=config.settings_test
-```
-This runs the full suite containing **71 test cases** covering model integrity, atomic rollbacks, version increments, audit signals, and middleware output format.
-
-### Smoke Tests
-To verify live API responses against a running development server:
-1. Ensure the Django server is running locally (`python manage.py runserver`).
-2. Open another terminal and execute:
-   ```bash
-   cd backend
-   python scripts/smoke_test.py
-   ```
-This script validates **26 distinct acceptance checks** directly calling the endpoints and confirming response codes.
 
 ---
 
